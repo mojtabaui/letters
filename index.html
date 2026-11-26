@@ -136,6 +136,9 @@ nav.tabs .n{font-size:13px;margin-left:6px;color:var(--muted)}
 .next{border-left:3px solid var(--ink);padding:4px 12px;margin:12px 0}
 .next b{display:block;font-size:13px;color:var(--muted);font-weight:500}
 .reply{white-space:pre-wrap;margin:12px 0}
+.msgs{margin:8px 0;font-size:14px}
+.msgs summary{min-height:44px;display:flex;align-items:center;text-decoration:underline;text-underline-offset:3px}
+.msgs p{white-space:pre-wrap;border-top:1px solid var(--line);padding-top:8px;margin:8px 0}
 .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 .empty,.state{padding:36px 8px;text-align:center;color:var(--muted)}
 .state.err{color:var(--ink)}
@@ -308,11 +311,13 @@ async function writeData(data, sha, message){
 }
 /* Every change starts from the latest saved version, so Claude's edits and other devices are never overwritten. */
 async function mutate(fn, message){
-  for (let attempt = 0; attempt < 4; attempt++){
-    if (attempt) await new Promise(r => setTimeout(r, 900 * attempt));
+  for (let attempt = 0; attempt < 6; attempt++){
+    if (attempt) await new Promise(r => setTimeout(r, 700 * attempt));
     const { data, sha } = await fetchData();
+    // Right after a save GitHub can still serve the previous version for a moment; never build on a copy older than our own last save.
+    if (S.lastWrite && (data.updatedAt || "") < S.lastWrite) continue;
     const result = fn(data);
-    try { S.sha = await writeData(data, sha, message); S.data = data; return result; }
+    try { S.sha = await writeData(data, sha, message); S.data = data; S.lastWrite = data.updatedAt; return result; }
     catch (e) { if (e.status !== 409 && e.status !== 422) throw e; }
   }
   throw new GhError(409, "Could not save after three tries. Reload and try again.");
@@ -341,7 +346,7 @@ const ACTIONS = {
 const LABEL = { sent: "Sent", followed: "Follow-up sent", replied: "Reply saved. Ask Claude to read it (say \"dashboard\")", close: "Closed", undo: "Undone" };
 const STATUS = { todo: "Not sent", sent: "Sent, waiting", followed: "Followed up", replied: "Replied", closed: "Closed" };
 const TINT = { todo: "var(--t4)", sent: "var(--t3)", followed: "var(--t2)", replied: "var(--t1)", closed: "var(--line)" };
-const KIND = { positive: "Positive", question: "Question or condition", referral: "Referral", declined: "Declined" };
+const KIND = { new: "New, not reviewed", positive: "Positive", question: "Question or condition", referral: "Referral", declined: "Declined" };
 
 function lists(){
   const C = S.data.contacts, t = todayISO();
@@ -398,7 +403,8 @@ function card(c, mode){
       d += `<p>Sent ${c.sentAt ? fmt(c.sentAt) : ""}, followed up ${c.followedAt ? fmt(c.followedAt) : ""}. No more follow-ups unless they reply.</p>`;
       a.push(`<button class="btn" type="button" data-reply>They replied</button>`, `<button class="btn quiet" type="button" data-act="close">Close</button>`);
     } else {
-      if (c.reply) d += `<div class="reply"><b>${KIND[c.reply.kind]}, ${fmt(c.reply.date)}:</b> ${esc(c.reply.text)}</div>`;
+      if (c.reply) d += `<div class="reply"><b>${KIND[c.reply.kind] || "Reply"}, ${fmt(c.reply.date)}:</b> ${esc(c.reply.text)}</div>`;
+      if (c.messages && c.messages.length > 1) d += `<details class="msgs"><summary>All ${c.messages.length} messages from them</summary>${c.messages.slice().reverse().map(m => `<p><b>${fmt(m.date)} · ${esc(m.subject)}</b><br>${esc(m.text)}</p>`).join("")}</details>`;
       if (c.status === "replied") a.push(`<button class="btn quiet" type="button" data-act="close">Close</button>`);
     }
     if (c.next) d += `<div class="next"><b>Next step${c.next.date ? ", " + fmt(c.next.date, { day: "numeric", month: "long", year: "numeric" }) : ""}</b>${esc(c.next.text)}</div>`;
@@ -419,7 +425,9 @@ function overview(L){
   const parts = [];
   if (L.send.length) parts.push(`<b>${plural(L.send.length, "letter")}</b> to send${urgent ? `, <b class="hot">${urgent} closing within a week</b>` : ""}`);
   if (L.follow.length) parts.push(`<b>${plural(L.follow.length, "follow-up")}</b> due`);
-  const head = parts.length ? "Today: " + parts.join(" and ") + "." : "Nothing is waiting on you today.";
+  const fresh = L.replies.filter(c => c.reply.kind === "new").length;
+  if (fresh) parts.push(`<b class="hot">${fresh} new ${fresh === 1 ? "reply" : "replies"}</b> to read`);
+  const head = parts.length ? "Today: " + parts.slice(0, -1).join(", ") + (parts.length > 1 ? " and " : "") + parts[parts.length - 1] + "." : "Nothing is waiting on you today.";
 
   // calendar: five weeks from this Monday, deadlines of every open letter
   const open = C.filter(c => c.deadline && c.status !== "closed");
@@ -469,7 +477,8 @@ function render(){
   const L = lists(), Dt = S.data;
   $("#topActions").hidden = false; $("#foot").hidden = false;
   $("#dateline").textContent = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-  $("#saved").textContent = Dt.updatedAt ? `Last saved ${new Date(Dt.updatedAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · private repo ${REPO.owner}/${REPO.name}` : "";
+  const when = iso => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  $("#saved").textContent = [Dt.updatedAt ? `Last saved ${when(Dt.updatedAt)}` : "", S.mailSync === null ? "Gmail sync not set up yet" : S.mailSync ? `Gmail checked ${when(S.mailSync)}` : "", `private repo ${REPO.owner}/${REPO.name}`].filter(Boolean).join(" · ");
   const tabs = [["send", "To send", L.send.length], ["follow", "Follow up", L.follow.length], ["replies", "Replies", L.replies.length], ["all", "All letters", L.all.length]];
   let h = overview(L) + `<nav class="tabs" aria-label="Sections">${tabs.map(([k, l, n]) => `<button type="button" data-tab="${k}" aria-pressed="${S.tab === k}">${l}<span class="n">${n || ""}</span></button>`).join("")}</nav><main id="list">`;
   const pending = Dt.requests.filter(r => r.status === "pending");
@@ -522,12 +531,21 @@ function showLogin(err){
 async function boot(){
   if (!store.get("letters-token")) return showLogin();
   if (!S.data) $("#app").innerHTML = '<p class="state">Loading your letters…</p>';
-  try { const r = await fetchData(); S.data = r.data; S.sha = r.sha; render(); }
+  try { const r = await fetchData(); S.data = r.data; S.sha = r.sha; render(); checkMailSync(); }
   catch (e){
     if (e.status === 401 || e.status === 404){ store.del("letters-token"); return showLogin(e.message); }
     $("#app").innerHTML = `<div class="state err"><p>${esc(e.message)}</p><button class="btn" type="button" id="retry">Try again</button></div>`;
     $("#retry").addEventListener("click", boot);
   }
+}
+
+/* When did the Google script last record a Gmail check? (null = never; it writes mail.json) */
+async function checkMailSync(){
+  try {
+    const c = await gh(`/repos/${REPO.owner}/${REPO.name}/commits?path=mail.json&per_page=1&_=${Date.now()}`);
+    S.mailSync = c.length ? c[0].commit.committer.date : null;
+    if (S.data && !S.busy) render();
+  } catch (e) {}
 }
 
 /* ---------- actions ---------- */
@@ -601,7 +619,7 @@ $("#repForm").addEventListener("submit", async e => {
   await act(S.replyFor, "replied", { kind: f.get("kind"), text: f.get("text") });
 });
 $("#logoutBtn").addEventListener("click", () => { store.del("letters-token"); S.data = null; showLogin(); });
-document.addEventListener("visibilitychange", () => { if (!document.hidden && S.data && !S.busy) fetchData().then(r => { S.data = r.data; S.sha = r.sha; render(); }).catch(() => {}); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && S.data && !S.busy) fetchData().then(r => { S.data = r.data; S.sha = r.sha; render(); checkMailSync(); }).catch(() => {}); });
 
 boot();
 </script>
