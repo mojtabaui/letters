@@ -1,0 +1,609 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Letters</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,600&display=swap" rel="stylesheet">
+<style>
+/* Design reasons (one line each):
+   Palette: warm paper and ink, because this is a correspondence desk, not a monitoring console.
+   Accent: one postmark red, only for time pressure and the "sent" stamp, so urgency is the only loud signal.
+   Primary action: solid ink, not the accent, so red keeps meaning "deadline".
+   Type: Source Serif 4 for the title and the letters themselves (long letters read better in a serif);
+         IBM Plex Sans for controls, its plain administrative voice suits a working tool.
+   Overview: three panels, each answering one question (what closes soon, where things stand, how replies go),
+             sized by importance: the deadline calendar is the widest because it drives what to send next.
+   Status bar uses ink tints rather than new hues, to keep the palette at paper, ink and one red.
+   No shadows except dialogs, which really sit above the page. Radius 6px on sheets, 4px on controls. */
+:root{
+  --paper:#f3eee4; --sheet:#fbf8f2; --ink:#24211c; --muted:#5f584d; --line:#dcd3c3;
+  --accent:#9b3b22; --on-ink:#fbf8f2; --soft:#ece5d7;
+  --t1:#24211c; --t2:#5f584d; --t3:#968c7c; --t4:#c9bfae;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#171512; --sheet:#201d19; --ink:#ece5d8; --muted:#b3a998; --line:#3a342c;
+    --accent:#e39274; --on-ink:#1a1714; --soft:#2a2621;
+    --t1:#ece5d8; --t2:#b3a998; --t3:#7d7466; --t4:#4a443b;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#171512; --sheet:#201d19; --ink:#ece5d8; --muted:#b3a998; --line:#3a342c;
+  --accent:#e39274; --on-ink:#1a1714; --soft:#2a2621;
+  --t1:#ece5d8; --t2:#b3a998; --t3:#7d7466; --t4:#4a443b;
+}
+*{box-sizing:border-box}
+html{background:var(--paper)}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.6 "IBM Plex Sans",system-ui,sans-serif}
+a,button,summary,label[for],select,input[type=radio]{cursor:pointer}
+button:disabled{cursor:not-allowed;opacity:.5}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.wrap{max-width:980px;margin:0 auto;padding:28px 16px 64px}
+.serif{font-family:"Source Serif 4",Georgia,serif}
+
+header.top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-bottom:16px;border-bottom:2px solid var(--ink)}
+h1{font:italic 600 44px/1 "Source Serif 4",Georgia,serif;margin:0;letter-spacing:-.01em}
+.dateline{color:var(--muted);margin:6px 0 0;font-size:14px}
+.top-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:4px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);font:500 15px "IBM Plex Sans",sans-serif;text-decoration:none;white-space:nowrap}
+.btn:hover{background:var(--soft)}
+.btn:active{transform:translateY(1px)}
+.btn.primary{background:var(--ink);color:var(--on-ink)}
+.btn.primary:hover{background:var(--ink);opacity:.88}
+.btn.quiet{border-color:var(--line);color:var(--muted)}
+.btn.quiet:hover{color:var(--ink);border-color:var(--ink)}
+.link{background:none;border:0;padding:0 4px;min-height:44px;display:inline-flex;align-items:center;color:var(--ink);text-decoration:underline;text-underline-offset:3px;font:inherit;font-size:14px}
+.link:hover{color:var(--accent)}
+
+/* overview */
+.overview{display:grid;grid-template-columns:1.35fr 1fr;gap:14px;margin:22px 0 8px}
+.today{grid-column:1/-1;font:400 26px/1.35 "Source Serif 4",Georgia,serif;margin:0}
+.today b{font-weight:600}
+.today .hot{color:var(--accent)}
+.panel{background:var(--sheet);border:1px solid var(--line);border-radius:6px;padding:16px}
+.panel h2{font:600 13px "IBM Plex Sans",sans-serif;color:var(--muted);margin:0 0 12px;letter-spacing:.02em}
+.side{display:grid;gap:14px;align-content:start}
+
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cal .dow{font-size:12px;color:var(--muted);text-align:center;padding-bottom:2px}
+.cal button{all:unset;box-sizing:border-box;cursor:pointer;min-height:48px;border-radius:4px;border:1px solid transparent;padding:4px 6px;display:flex;flex-direction:column;justify-content:space-between;font-size:12px;color:var(--muted)}
+.cal button:hover{border-color:var(--line)}
+.cal button:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+.cal button.past{opacity:.45}
+.cal button.today{border-color:var(--ink);color:var(--ink);font-weight:600}
+.cal button.has{background:var(--soft);color:var(--ink)}
+.cal button.has.many{background:var(--t4)}
+.cal button.soon{box-shadow:inset 0 -3px 0 var(--accent)}
+.cal button[aria-pressed="true"]{border-color:var(--ink);border-width:2px}
+.cal .c{font:600 15px "IBM Plex Sans",sans-serif;color:var(--ink);align-self:flex-end}
+.daylist{margin:12px 0 0;padding:10px 0 0;border-top:1px solid var(--line);font-size:14px}
+.daylist ul{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:4px 8px}
+.daylist button{min-height:36px}
+
+.bar{display:flex;height:14px;border-radius:3px;overflow:hidden;background:var(--line)}
+.bar span{display:block;height:100%}
+.legend{list-style:none;margin:10px 0 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:2px 12px;font-size:14px}
+.legend button{all:unset;cursor:pointer;display:flex;align-items:center;gap:8px;min-height:36px;width:100%;box-sizing:border-box;border-radius:4px;padding:0 4px}
+.legend button:hover{background:var(--soft)}
+.legend button:focus-visible{outline:2px solid var(--ink)}
+.legend i{width:10px;height:10px;border-radius:2px;flex:none}
+.legend .n{margin-left:auto;font-weight:600}
+
+.big{font:600 30px/1.1 "Source Serif 4",Georgia,serif}
+.sub{color:var(--muted);font-size:14px;margin:4px 0 0}
+.kinds{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;margin-top:8px}
+.weeks{display:flex;align-items:flex-end;gap:6px;height:64px;margin-top:6px}
+.weeks div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:11px;color:var(--muted)}
+.weeks b{display:block;width:100%;background:var(--t2);border-radius:2px 2px 0 0;min-height:2px}
+.weeks div.now b{background:var(--ink)}
+
+/* tabs and letters */
+nav.tabs{display:flex;gap:4px;margin:22px 0 18px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+nav.tabs button{min-height:44px;padding:0 14px;border:0;border-bottom:3px solid transparent;margin-bottom:-1px;background:none;color:var(--muted);font:500 16px "IBM Plex Sans",sans-serif}
+nav.tabs button:hover{color:var(--ink)}
+nav.tabs button[aria-pressed="true"]{color:var(--ink);border-bottom-color:var(--ink);font-weight:600}
+nav.tabs .n{font-size:13px;margin-left:6px;color:var(--muted)}
+
+.strip{display:flex;flex-wrap:wrap;gap:0 16px;align-items:center;font-size:14px;color:var(--muted);margin:0 0 12px}
+.strip code{font:13px/1.4 "Source Serif 4",Georgia,serif;color:var(--ink);overflow-wrap:anywhere;word-break:break-all}
+.queue{background:var(--sheet);border:1.5px dashed var(--line);border-radius:6px;padding:10px 14px;margin:0 0 14px;font-size:14px}
+
+.letter{background:var(--sheet);border:1px solid var(--line);border-radius:6px;margin:0 0 10px}
+.letter > .row{all:unset;box-sizing:border-box;display:grid;grid-template-columns:1fr auto;gap:4px 16px;align-items:center;width:100%;padding:14px 16px;cursor:pointer;border-radius:6px}
+.letter > .row:hover{background:var(--soft)}
+.letter > .row:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+.who{min-width:0}
+.who .nm{font:600 17px/1.35 "Source Serif 4",Georgia,serif;display:block}
+.who .u{color:var(--muted);font-size:14px;display:block;overflow-wrap:anywhere}
+.meta{font-size:14px;color:var(--muted);text-align:right;white-space:nowrap}
+.meta.urgent{color:var(--accent);font-weight:600}
+.stamp{display:inline-block;border:1.5px solid var(--accent);color:var(--accent);border-radius:3px;padding:0 8px;font-size:12px;font-weight:600;letter-spacing:.03em;transform:rotate(-2deg)}
+
+.detail{padding:4px 16px 16px;border-top:1px solid var(--line)}
+.note{font:15px/1.6 "Source Serif 4",Georgia,serif;background:var(--soft);border-radius:4px;padding:10px 12px;margin:12px 0}
+.note b{font:600 13px "IBM Plex Sans",sans-serif;display:block;margin-bottom:4px}
+.fields{display:grid;gap:6px;margin:12px 0}
+.f{display:grid;grid-template-columns:70px 1fr auto;gap:10px;align-items:start}
+.f .k{font-size:13px;color:var(--muted);padding-top:10px}
+.f .v{font:15px/1.6 "Source Serif 4",Georgia,serif;padding:8px 0;overflow-wrap:anywhere;min-width:0}
+.f .v.body{white-space:pre-wrap;max-height:300px;overflow:auto;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:10px 0}
+.f button{min-height:44px;padding:0 12px;font-size:13px}
+.next{border-left:3px solid var(--ink);padding:4px 12px;margin:12px 0}
+.next b{display:block;font-size:13px;color:var(--muted);font-weight:500}
+.reply{white-space:pre-wrap;margin:12px 0}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.empty,.state{padding:36px 8px;text-align:center;color:var(--muted)}
+.state.err{color:var(--ink)}
+.later{font-size:14px;color:var(--muted);margin:16px 0 0}
+
+.search{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 14px;align-items:flex-end}
+.search label{display:grid;gap:4px;font-size:13px;color:var(--muted);flex:1;min-width:180px}
+input[type=text],input[type=password],input[type=number],select,textarea{font:16px "IBM Plex Sans",sans-serif;color:var(--ink);background:var(--sheet);border:1.5px solid var(--line);border-radius:4px;padding:8px 10px;min-height:44px;width:100%}
+input:focus-visible,select:focus-visible,textarea:focus-visible{border-color:var(--ink);outline:2px solid var(--ink);outline-offset:1px}
+textarea{min-height:120px;resize:vertical}
+
+.login{max-width:520px;margin:40px auto 0}
+.login h2{font:600 28px "Source Serif 4",Georgia,serif;margin:0 0 8px}
+.login form{display:grid;gap:12px;margin-top:16px}
+.login label{display:grid;gap:4px;font-size:14px}
+.login ol{padding-left:20px;color:var(--muted);font-size:14px}
+.login .err{color:var(--accent);font-weight:600}
+.check{display:flex!important;gap:8px;align-items:center}
+
+dialog{border:1.5px solid var(--ink);border-radius:6px;background:var(--sheet);color:var(--ink);padding:20px;width:min(520px,calc(100vw - 32px));box-shadow:0 18px 50px rgba(0,0,0,.25)}
+dialog::backdrop{background:rgba(20,18,15,.45)}
+dialog h2{font:600 24px "Source Serif 4",Georgia,serif;margin:0 0 12px}
+dialog form{display:grid;gap:12px}
+dialog label{display:grid;gap:4px;font-size:14px}
+fieldset{border:0;margin:0;padding:0;display:grid;gap:4px}
+legend{font-size:14px;margin-bottom:4px}
+fieldset label{display:flex;gap:8px;align-items:center;min-height:40px;font-size:15px}
+input[type=radio],input[type=checkbox]{width:18px;height:18px;accent-color:var(--ink)}
+
+#toast{position:fixed;left:16px;right:16px;bottom:16px;margin:0 auto;max-width:560px;background:var(--ink);color:var(--on-ink);border-radius:6px;padding:10px 14px;display:flex;gap:12px;align-items:center;justify-content:space-between;font-size:15px;z-index:5}
+#toast[hidden]{display:none}
+#toast button{background:none;border:1.5px solid var(--on-ink);color:var(--on-ink);border-radius:4px;min-height:44px;padding:0 12px;font:500 14px "IBM Plex Sans",sans-serif}
+footer{margin-top:40px;padding-top:14px;border-top:1px solid var(--line);font-size:13px;color:var(--muted);display:flex;gap:12px;justify-content:space-between;flex-wrap:wrap;align-items:center}
+
+@media (max-width:760px){
+  .overview{grid-template-columns:1fr}
+  .today{font-size:22px}
+}
+@media (max-width:560px){
+  h1{font-size:36px}
+  nav.tabs button{padding:0 9px}
+  .letter > .row{grid-template-columns:1fr}
+  .meta{text-align:left;white-space:normal}
+  .f{grid-template-columns:1fr auto}
+  .f .k{grid-column:1/-1;padding:0}
+  .acts .btn{flex:1 1 auto}
+  .legend{grid-template-columns:1fr}
+  .cal button{min-height:44px;padding:3px}
+}
+@media (prefers-reduced-motion: reduce){ *{transition:none!important} .btn:active{transform:none} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Letters</h1>
+      <p class="dateline" id="dateline">&nbsp;</p>
+    </div>
+    <div class="top-actions" id="topActions" hidden>
+      <button class="btn" id="askBtn" type="button">Request new letters</button>
+      <button class="btn quiet" id="themeBtn" type="button" aria-label="Theme">Auto</button>
+    </div>
+  </header>
+
+  <div id="app"><p class="state">Loading…</p></div>
+
+  <footer id="foot" hidden>
+    <span id="saved"></span>
+    <button class="link" type="button" id="logoutBtn">Sign out on this device</button>
+  </footer>
+</div>
+
+<dialog id="reqDlg" aria-labelledby="reqTitle">
+  <h2 id="reqTitle">Request new letters</h2>
+  <form id="reqForm" method="dialog">
+    <label>Where, or what kind of supervisor?
+      <input type="text" name="region" required placeholder="e.g. the Netherlands, or digital health HCI">
+    </label>
+    <label>How many?
+      <input type="number" name="count" min="1" max="30" value="10">
+    </label>
+    <label>Notes (optional)
+      <textarea name="note" placeholder="Anything Claude should know"></textarea>
+    </label>
+    <div class="acts">
+      <button class="btn primary" type="submit">Add to queue</button>
+      <button class="btn quiet" type="button" data-close>Cancel</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="repDlg" aria-labelledby="repTitle">
+  <h2 id="repTitle">Log a reply</h2>
+  <form id="repForm" method="dialog">
+    <fieldset>
+      <legend>What did they say?</legend>
+      <label><input type="radio" name="kind" value="positive" required> Positive or interested</label>
+      <label><input type="radio" name="kind" value="question"> Asked a question or set a condition</label>
+      <label><input type="radio" name="kind" value="referral"> Referred me to someone else</label>
+      <label><input type="radio" name="kind" value="declined"> Declined</label>
+    </fieldset>
+    <label>Their reply (or a summary)
+      <textarea name="text" placeholder="Paste the email here"></textarea>
+    </label>
+    <div class="acts">
+      <button class="btn primary" type="submit">Save reply</button>
+      <button class="btn quiet" type="button" data-close>Cancel</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" role="status" hidden><span id="toastMsg"></span><button type="button" id="toastUndo">Undo</button></div>
+
+<script>
+/* Storage: one JSON file in a private GitHub repo, read and written with the viewer's own token. */
+const REPO = { owner: "mojtabaui", name: "phd-outreach-data", path: "tracker.json", branch: "main" };
+const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=Letters%20dashboard&description=Read%20and%20write%20phd-outreach-data&target_name=mojtabaui&expires_in=366&contents=write";
+const FOLLOW_UP_DAYS = 10;
+
+const S = { data: null, sha: null, tab: "send", open: new Set(), q: "", filter: "all", replyFor: null, busy: false, day: null };
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const todayISO = () => new Date().toLocaleDateString("en-CA");
+const D = iso => new Date(iso + "T12:00:00Z");
+const fmt = (iso, o = { day: "numeric", month: "short" }) => D(iso).toLocaleDateString("en-GB", { ...o, timeZone: "UTC" });
+const addDays = (iso, n) => { const d = D(iso); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const between = (a, b) => Math.round((D(b) - D(a)) / 864e5);
+const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+
+/* ---------- per-device conveniences (token, theme): browser storage, failures tolerated ---------- */
+const store = {
+  get(k){ try { return localStorage.getItem(k) || sessionStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v, keep){ try { (keep ? localStorage : sessionStorage).setItem(k, v); } catch (e) {} },
+  del(k){ try { localStorage.removeItem(k); sessionStorage.removeItem(k); } catch (e) {} },
+};
+const THEMES = ["auto", "light", "dark"], TL = { auto: "Auto", light: "Light", dark: "Dark" };
+function applyTheme(t){
+  if (t === "auto") document.documentElement.removeAttribute("data-theme"); else document.documentElement.setAttribute("data-theme", t);
+  $("#themeBtn").textContent = TL[t];
+  $("#themeBtn").setAttribute("aria-label", `Theme: ${TL[t]}. Press to change`);
+}
+$("#themeBtn").addEventListener("click", () => { const t = THEMES[(THEMES.indexOf(store.get("letters-theme") || "auto") + 1) % 3]; store.set("letters-theme", t, true); applyTheme(t); });
+applyTheme(store.get("letters-theme") || "auto");
+
+/* ---------- GitHub contents API ---------- */
+const b64dec = b => new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\s/g, "")), c => c.charCodeAt(0)));
+function b64enc(str){ const u = new TextEncoder().encode(str); let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }
+class GhError extends Error { constructor(status, msg){ super(msg); this.status = status; } }
+async function gh(path, opts = {}){
+  let r;
+  try {
+    r = await fetch("https://api.github.com" + path, { ...opts, cache: "no-store", headers: { Authorization: "Bearer " + store.get("letters-token"), Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", ...(opts.body ? { "Content-Type": "application/json" } : {}) } });
+  } catch (e) { throw new GhError(0, "No connection to GitHub. Check your internet and try again."); }
+  if (r.ok) return r.json();
+  const msg = { 401: "GitHub did not accept this token. It may be wrong or expired.", 403: "This token is not allowed to do that (or GitHub's rate limit was hit).", 404: "This token cannot see the phd-outreach-data repository. When creating it, choose that repository and give Contents read and write.", 409: "Someone else saved at the same moment.", 422: "Someone else saved at the same moment." }[r.status] || `GitHub error ${r.status}.`;
+  throw new GhError(r.status, msg);
+}
+async function fetchData(){
+  // GitHub caches this endpoint for a short while; a unique query string makes sure we read the newest save.
+  const f = await gh(`/repos/${REPO.owner}/${REPO.name}/contents/${REPO.path}?ref=${REPO.branch}&_=${Date.now()}`);
+  let content = f.content;
+  if (!content) content = (await gh(`/repos/${REPO.owner}/${REPO.name}/git/blobs/${f.sha}`)).content; // files over 1 MB
+  return { data: JSON.parse(b64dec(content)), sha: f.sha };
+}
+async function writeData(data, sha, message){
+  data.updatedAt = new Date().toISOString();
+  const r = await gh(`/repos/${REPO.owner}/${REPO.name}/contents/${REPO.path}`, { method: "PUT", body: JSON.stringify({ message, content: b64enc(JSON.stringify(data, null, 1) + "\n"), sha, branch: REPO.branch }) });
+  return r.content.sha;
+}
+/* Every change starts from the latest saved version, so Claude's edits and other devices are never overwritten. */
+async function mutate(fn, message){
+  for (let attempt = 0; attempt < 4; attempt++){
+    if (attempt) await new Promise(r => setTimeout(r, 900 * attempt));
+    const { data, sha } = await fetchData();
+    const result = fn(data);
+    try { S.sha = await writeData(data, sha, message); S.data = data; return result; }
+    catch (e) { if (e.status !== 409 && e.status !== 422) throw e; }
+  }
+  throw new GhError(409, "Could not save after three tries. Reload and try again.");
+}
+
+/* ---------- domain logic ---------- */
+function followUpFor(c){
+  const hello = (c.body.split("\n")[0] || "Dear Professor,").trim();
+  const when = c.sentAt ? `on ${fmt(c.sentAt, { day: "numeric", month: "long" })}` : "a little while ago";
+  const dl = c.deadline && c.deadline > todayISO() ? ` The deadline I mentioned is ${fmt(c.deadline, { day: "numeric", month: "long" })}, so I wanted to write again before then.` : "";
+  return { subject: "Re: " + c.subject, body: `${hello}
+
+I wrote to you ${when} about a possible PhD with you, and I wanted to check that my email reached you. I know this is a busy time of year, so even a short answer would help me plan my applications.${dl}
+
+${S.data.settings.followUpClosing || ""}` };
+}
+const followUpDue = c => c.status === "sent" && c.sentAt ? addDays(c.sentAt, FOLLOW_UP_DAYS) : null;
+const SNAP = ["status", "sentAt", "followedAt", "reply"];
+const ACTIONS = {
+  sent: c => { c.status = "sent"; c.sentAt = todayISO(); },
+  followed: c => { c.status = "followed"; c.followedAt = todayISO(); },
+  replied: (c, b) => { c.reply = { date: todayISO(), kind: b.kind, text: String(b.text || "").slice(0, 4000) }; c.status = b.kind === "declined" ? "closed" : "replied"; },
+  close: c => { c.status = "closed"; },
+  undo: c => { const last = (c.history || []).pop(); if (!last) throw new Error("Nothing to undo."); Object.assign(c, last.prev); return true; },
+};
+const LABEL = { sent: "Sent", followed: "Follow-up sent", replied: "Reply saved. Ask Claude to read it (say \"dashboard\")", close: "Closed", undo: "Undone" };
+const STATUS = { todo: "Not sent", sent: "Sent, waiting", followed: "Followed up", replied: "Replied", closed: "Closed" };
+const TINT = { todo: "var(--t4)", sent: "var(--t3)", followed: "var(--t2)", replied: "var(--t1)", closed: "var(--line)" };
+const KIND = { positive: "Positive", question: "Question or condition", referral: "Referral", declined: "Declined" };
+
+function lists(){
+  const C = S.data.contacts, t = todayISO();
+  const byDl = (a, b) => (a.deadline || "9999").localeCompare(b.deadline || "9999") || a.id - b.id;
+  return {
+    send: C.filter(c => c.status === "todo").sort(byDl),
+    follow: C.filter(c => c.status === "sent" && followUpDue(c) <= t).sort((a, b) => followUpDue(a).localeCompare(followUpDue(b))),
+    waiting: C.filter(c => c.status === "sent" && followUpDue(c) > t).sort((a, b) => followUpDue(a).localeCompare(followUpDue(b))),
+    replies: C.filter(c => c.status === "replied").sort((a, b) => (b.reply?.date || "").localeCompare(a.reply?.date || "")),
+    all: C.slice().sort((a, b) => b.id - a.id),
+  };
+}
+
+/* ---------- views ---------- */
+function gmailCompose(c){
+  const q = [["view", "cm"], ["fs", "1"], ["authuser", S.data.settings.account], ["to", c.to]];
+  if (c.cc) q.push(["cc", c.cc]);
+  q.push(["su", c.subject], ["body", c.body]);
+  return "https://mail.google.com/mail/?" + q.map(([k, v]) => k + "=" + encodeURIComponent(v)).join("&");
+}
+const gmailThread = c => `https://mail.google.com/mail/?authuser=${encodeURIComponent(S.data.settings.account)}#search/${encodeURIComponent("in:sent to:" + c.to)}`;
+const field = (k, v, cls) => `<div class="f"><div class="k">${k}</div><div class="v ${cls || ""}">${esc(v)}</div><button class="btn quiet" type="button" data-copy="${esc(v)}">Copy</button></div>`;
+
+function deadlineMeta(c){
+  if (!c.deadline) return { text: `Round ${c.round}`, urgent: false };
+  const d = between(todayISO(), c.deadline);
+  if (d < 0) return { text: `Deadline ${fmt(c.deadline)} passed`, urgent: false };
+  return { text: `Deadline ${fmt(c.deadline)} · ${d === 0 ? "today" : plural(d, "day") + " left"}`, urgent: d <= 7 };
+}
+
+function card(c, mode){
+  const open = S.open.has(c.id), t = todayISO();
+  let meta = "", cls = "";
+  if (mode === "send"){ const m = deadlineMeta(c); meta = esc(m.text); cls = m.urgent ? "urgent" : ""; }
+  else if (mode === "follow") meta = `Sent ${fmt(c.sentAt)} · ${plural(between(c.sentAt, t), "day")} ago`;
+  else if (mode === "replies") meta = `${KIND[c.reply.kind]} · ${fmt(c.reply.date)}`;
+  else meta = (c.status === "sent" || c.status === "followed") ? `<span class="stamp">${STATUS[c.status].toUpperCase()}${c.sentAt ? " " + fmt(c.sentAt).toUpperCase() : ""}</span>` : STATUS[c.status];
+
+  let d = "";
+  if (open){
+    const a = [];
+    if (c.status === "todo"){
+      if (c.note) d += `<div class="note"><b>Read before sending</b>${esc(c.note)}</div>`;
+      d += `<div class="fields">${field("To", c.to)}${c.cc ? field("Cc", c.cc) : ""}${field("Subject", c.subject)}${field("Body", c.body, "body")}</div>`;
+      a.push(`<a class="btn primary" target="_blank" rel="noopener" href="${esc(gmailCompose(c))}">Open in Gmail</a>`, `<button class="btn" type="button" data-act="sent">Mark as sent</button>`, `<button class="btn quiet" type="button" data-act="close">Won't send</button>`);
+    } else if (c.status === "sent"){
+      const due = followUpDue(c);
+      if (due <= t){
+        d += `<p>Find your first email in Gmail, press Reply, paste this text and attach your CV again.</p><div class="fields">${field("Subject", followUpFor(c).subject)}${field("Body", followUpFor(c).body, "body")}</div>`;
+        a.push(`<a class="btn primary" target="_blank" rel="noopener" href="${esc(gmailThread(c))}">Find first email in Gmail</a>`, `<button class="btn" type="button" data-act="followed">Follow-up sent</button>`);
+      } else d += `<p>Sent ${fmt(c.sentAt, { day: "numeric", month: "long" })}. If there's no reply, it moves to Follow up on ${fmt(due, { day: "numeric", month: "long" })}.</p>`;
+      a.push(`<button class="btn" type="button" data-reply>They replied</button>`, `<button class="btn quiet" type="button" data-act="close">Close</button>`);
+    } else if (c.status === "followed"){
+      d += `<p>Sent ${c.sentAt ? fmt(c.sentAt) : ""}, followed up ${c.followedAt ? fmt(c.followedAt) : ""}. No more follow-ups unless they reply.</p>`;
+      a.push(`<button class="btn" type="button" data-reply>They replied</button>`, `<button class="btn quiet" type="button" data-act="close">Close</button>`);
+    } else {
+      if (c.reply) d += `<div class="reply"><b>${KIND[c.reply.kind]}, ${fmt(c.reply.date)}:</b> ${esc(c.reply.text)}</div>`;
+      if (c.status === "replied") a.push(`<button class="btn quiet" type="button" data-act="close">Close</button>`);
+    }
+    if (c.next) d += `<div class="next"><b>Next step${c.next.date ? ", " + fmt(c.next.date, { day: "numeric", month: "long", year: "numeric" }) : ""}</b>${esc(c.next.text)}</div>`;
+    else if (c.status === "replied") d += `<div class="next"><b>Next step</b>Tell Claude "dashboard" and it will read the reply and write the next step here.</div>`;
+    if (c.history && c.history.length) a.push(`<button class="link" type="button" data-act="undo">Undo last change</button>`);
+    d = `<div class="detail" id="d${c.id}">${d}${a.length ? `<div class="acts">${a.join("")}</div>` : ""}</div>`;
+  }
+  return `<article class="letter" data-id="${c.id}"><button class="row" type="button" aria-expanded="${open}" aria-controls="d${c.id}"><span class="who"><span class="nm">#${c.id} · ${esc(c.name)}</span><span class="u">${esc(c.uni)}</span></span><span class="meta ${cls}">${meta}</span></button>${d}</article>`;
+}
+
+function overview(L){
+  const t = todayISO(), C = S.data.contacts;
+  const urgent = L.send.filter(c => c.deadline && between(t, c.deadline) >= 0 && between(t, c.deadline) <= 7).length;
+  const sentAll = C.filter(c => c.status !== "todo" && c.sentAt);
+  const replied = C.filter(c => c.reply);
+
+  // headline: the one thing to do today
+  const parts = [];
+  if (L.send.length) parts.push(`<b>${plural(L.send.length, "letter")}</b> to send${urgent ? `, <b class="hot">${urgent} closing within a week</b>` : ""}`);
+  if (L.follow.length) parts.push(`<b>${plural(L.follow.length, "follow-up")}</b> due`);
+  const head = parts.length ? "Today: " + parts.join(" and ") + "." : "Nothing is waiting on you today.";
+
+  // calendar: five weeks from this Monday, deadlines of every open letter
+  const open = C.filter(c => c.deadline && c.status !== "closed");
+  const byDay = {}; open.forEach(c => (byDay[c.deadline] = byDay[c.deadline] || []).push(c));
+  const dow = (D(t).getUTCDay() + 6) % 7, start = addDays(t, -dow);
+  let cal = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(x => `<div class="dow" aria-hidden="true">${x}</div>`).join("");
+  for (let i = 0; i < 35; i++){
+    const day = addDays(start, i), n = (byDay[day] || []).length, diff = between(t, day);
+    const c = ["", diff < 0 ? "past" : "", day === t ? "today" : "", n ? "has" : "", n > 2 ? "many" : "", n && diff >= 0 && diff <= 7 ? "soon" : ""].join(" ");
+    cal += `<button type="button" class="${c}" data-day="${day}" aria-pressed="${S.day === day}" aria-label="${fmt(day, { weekday: "long", day: "numeric", month: "long" })}: ${n ? plural(n, "deadline") : "no deadlines"}"><span>${D(day).getUTCDate() === 1 || i === 0 ? fmt(day) : D(day).getUTCDate()}</span>${n ? `<span class="c">${n}</span>` : ""}</button>`;
+  }
+  const later = open.filter(c => c.deadline > addDays(start, 34)).length;
+  let dl = "";
+  if (S.day){
+    const items = byDay[S.day] || [];
+    dl = `<div class="daylist"><b>${fmt(S.day, { weekday: "long", day: "numeric", month: "long" })}</b>${items.length ? `<ul>${items.map(c => `<li><button class="link" type="button" data-find="${c.id}">#${c.id} ${esc(c.name)} (${STATUS[c.status].toLowerCase()})</button></li>`).join("")}</ul>` : `<p class="sub">No deadlines on this day.</p>`}</div>`;
+  }
+
+  // status bar
+  const order = ["todo", "sent", "followed", "replied", "closed"], cnt = {}; order.forEach(s => cnt[s] = C.filter(c => c.status === s).length);
+  const bar = order.map(s => cnt[s] ? `<span style="width:${cnt[s] / C.length * 100}%;background:${TINT[s]}" title="${STATUS[s]}: ${cnt[s]}"></span>` : "").join("");
+  const legend = order.map(s => `<li><button type="button" data-filter="${s}"><i style="background:${TINT[s]}"></i>${STATUS[s]}<span class="n">${cnt[s]}</span></button></li>`).join("");
+
+  // replies
+  const kinds = Object.keys(KIND).map(k => [k, replied.filter(c => c.reply.kind === k).length]).filter(([, n]) => n);
+  const rate = sentAll.length ? Math.round(replied.length / sentAll.length * 100) : 0;
+
+  // letters sent per week, last 8 weeks (from the dates you marked as sent)
+  const wk = []; for (let i = 7; i >= 0; i--){ const s = addDays(start, -7 * i); wk.push({ s, n: sentAll.filter(c => c.sentAt >= s && c.sentAt < addDays(s, 7)).length }); }
+  const max = Math.max(1, ...wk.map(w => w.n));
+  const weeks = wk.map((w, i) => `<div class="${i === 7 ? "now" : ""}" title="Week of ${fmt(w.s)}: ${w.n}"><span>${w.n || ""}</span><b style="height:${w.n / max * 46}px"></b><span>${fmt(w.s)}</span></div>`).join("");
+
+  return `<section class="overview" aria-label="Overview">
+    <p class="today">${head}</p>
+    <div class="panel"><h2>Deadlines in the next five weeks</h2><div class="cal">${cal}</div>
+      ${later ? `<p class="sub">${plural(later, "more deadline")} after ${fmt(addDays(start, 34))}.</p>` : ""}${dl}</div>
+    <div class="side">
+      <div class="panel"><h2>Where all ${C.length} letters stand</h2><div class="bar" role="img" aria-label="${order.map(s => STATUS[s] + " " + cnt[s]).join(", ")}">${bar}</div><ul class="legend">${legend}</ul></div>
+      <div class="panel"><h2>Replies</h2><div class="big">${replied.length} <span class="sub">of ${sentAll.length} sent (${rate}%)</span></div>
+        <div class="kinds">${kinds.map(([k, n]) => `<span>${KIND[k]}: <b>${n}</b></span>`).join("")}</div></div>
+      <div class="panel"><h2>Letters sent per week</h2><div class="weeks" role="img" aria-label="${wk.map(w => "week of " + fmt(w.s) + ": " + w.n).join(", ")}">${weeks}</div><p class="sub">Early rounds use approximate send dates.</p></div>
+    </div>
+  </section>`;
+}
+
+function render(){
+  const L = lists(), Dt = S.data;
+  $("#topActions").hidden = false; $("#foot").hidden = false;
+  $("#dateline").textContent = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  $("#saved").textContent = Dt.updatedAt ? `Last saved ${new Date(Dt.updatedAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · private repo ${REPO.owner}/${REPO.name}` : "";
+  const tabs = [["send", "To send", L.send.length], ["follow", "Follow up", L.follow.length], ["replies", "Replies", L.replies.length], ["all", "All letters", L.all.length]];
+  let h = overview(L) + `<nav class="tabs" aria-label="Sections">${tabs.map(([k, l, n]) => `<button type="button" data-tab="${k}" aria-pressed="${S.tab === k}">${l}<span class="n">${n || ""}</span></button>`).join("")}</nav><main id="list">`;
+  const pending = Dt.requests.filter(r => r.status === "pending");
+  if (S.tab === "send"){
+    h += `<div class="strip"><span>Attach your CV: <code>${esc(Dt.settings.cv)}</code></span><button class="link" type="button" data-copy="${esc(Dt.settings.cv)}">Copy path</button><span>Sending from <code>${esc(Dt.settings.account)}</code></span><button class="link" type="button" id="acctBtn">Change</button></div>`;
+    if (pending.length) h += `<div class="queue">${pending.map(r => `Queued: ${r.count} letters, "${esc(r.region)}" <button class="link" type="button" data-cancel="${r.id}">Cancel</button>`).join("<br>")}<br>Tell Claude "dashboard" to prepare them.</div>`;
+    h += L.send.length ? L.send.map(c => card(c, "send")).join("") : `<p class="empty">Every letter is sent. Use "Request new letters" for more.</p>`;
+  } else if (S.tab === "follow"){
+    h += L.follow.length ? L.follow.map(c => card(c, "follow")).join("") : `<p class="empty">No follow-ups due. A letter shows up here ${FOLLOW_UP_DAYS} days after you send it if there's no reply.</p>`;
+    if (L.waiting.length) h += `<p class="later">${plural(L.waiting.length, "more letter")} waiting for a reply. The next follow-up is due ${fmt(followUpDue(L.waiting[0]), { day: "numeric", month: "long" })}.</p>`;
+  } else if (S.tab === "replies"){
+    h += L.replies.length ? L.replies.map(c => card(c, "replies")).join("") : `<p class="empty">No replies logged yet. When someone answers, open their letter and press "They replied".</p>`;
+  } else {
+    h += `<div class="search"><label>Search name, university or email<input type="text" id="q" value="${esc(S.q)}"></label><label>Status<select id="filter">${["all", ...Object.keys(STATUS)].map(s => `<option value="${s}" ${S.filter === s ? "selected" : ""}>${s === "all" ? "All" : STATUS[s]}</option>`).join("")}</select></label></div>`;
+    const q = S.q.trim().toLowerCase();
+    const rows = L.all.filter(c => (S.filter === "all" || c.status === S.filter) && (!q || (c.name + " " + c.uni + " " + c.to).toLowerCase().includes(q)));
+    h += rows.length ? rows.map(c => card(c, "all")).join("") : `<p class="empty">${q ? `Nothing matches "${esc(S.q)}".` : "No letters with this status."}</p>`;
+  }
+  $("#app").innerHTML = h + "</main>";
+  if (S.tab === "all"){
+    const qi = $("#q");
+    qi.addEventListener("input", () => { S.q = qi.value; const p = qi.selectionStart; render(); const n = $("#q"); n.focus(); n.setSelectionRange(p, p); });
+    $("#filter").addEventListener("change", e => { S.filter = e.target.value; render(); });
+  }
+  const ab = $("#acctBtn"); if (ab) ab.addEventListener("click", changeAccount);
+}
+
+/* ---------- login ---------- */
+function showLogin(err){
+  $("#topActions").hidden = true; $("#foot").hidden = true;
+  $("#app").innerHTML = `<section class="login" aria-labelledby="lt"><h2 id="lt">Sign in</h2>
+    <p>The letters live in your private GitHub repository <b>${REPO.owner}/${REPO.name}</b>. Paste a GitHub token that can read and write it. You only do this once per device.</p>
+    <ol><li><a href="${TOKEN_URL}" target="_blank" rel="noopener">Create a fine-grained token</a> while signed in as <b>${REPO.owner}</b>.</li>
+      <li>Repository access: <b>Only select repositories</b>, then pick <b>${REPO.name}</b>.</li>
+      <li>Permissions: <b>Contents: Read and write</b>. Nothing else.</li>
+      <li>Generate, copy, and paste it here.</li></ol>
+    ${err ? `<p class="err" role="alert">${esc(err)}</p>` : ""}
+    <form id="loginForm"><label>GitHub token<input type="password" name="token" required autocomplete="off" spellcheck="false" placeholder="github_pat_…"></label>
+      <label class="check"><input type="checkbox" name="keep" checked> Keep me signed in on this device</label>
+      <div class="acts"><button class="btn primary" type="submit">Sign in</button></div></form></section>`;
+  $("#loginForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    store.set("letters-token", String(f.get("token")).trim(), !!f.get("keep"));
+    $("#app").innerHTML = '<p class="state">Checking your token…</p>';
+    boot();
+  });
+}
+
+async function boot(){
+  if (!store.get("letters-token")) return showLogin();
+  if (!S.data) $("#app").innerHTML = '<p class="state">Loading your letters…</p>';
+  try { const r = await fetchData(); S.data = r.data; S.sha = r.sha; render(); }
+  catch (e){
+    if (e.status === 401 || e.status === 404){ store.del("letters-token"); return showLogin(e.message); }
+    $("#app").innerHTML = `<div class="state err"><p>${esc(e.message)}</p><button class="btn" type="button" id="retry">Try again</button></div>`;
+    $("#retry").addEventListener("click", boot);
+  }
+}
+
+/* ---------- actions ---------- */
+let toastTimer;
+function toast(msg, undoId){
+  $("#toastMsg").textContent = msg;
+  const u = $("#toastUndo"); u.hidden = !undoId; u.onclick = undoId ? () => act(undoId, "undo") : null;
+  $("#toast").hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { $("#toast").hidden = true; }, 7000);
+}
+async function act(id, action, body = {}){
+  if (S.busy) return;
+  S.busy = true; toast("Saving…");
+  try {
+    let name = "";
+    await mutate(d => {
+      const c = d.contacts.find(x => x.id === id); if (!c) throw new Error("This letter no longer exists.");
+      name = c.name; c.history = c.history || [];
+      const prev = Object.fromEntries(SNAP.map(k => [k, c[k] ?? null]));
+      if (!ACTIONS[action](c, body)) c.history.push({ at: new Date().toISOString(), action, prev });
+    }, `${action} #${id}`);
+    if (action !== "undo") S.open.delete(id);
+    S.busy = false; render(); toast(`${LABEL[action]}: ${name}`, action === "undo" ? null : id);
+  } catch (e){ S.busy = false; toast("Not saved. " + e.message); }
+}
+async function changeAccount(){
+  const v = prompt("The Gmail address you send from:", S.data.settings.account);
+  if (!v || !v.trim() || S.busy) return;
+  S.busy = true;
+  try { await mutate(d => { d.settings.account = v.trim(); }, "settings: sender"); S.busy = false; render(); toast("Sender updated."); }
+  catch (e){ S.busy = false; toast("Not saved. " + e.message); }
+}
+async function copy(text, btn){
+  try { await navigator.clipboard.writeText(text); }
+  catch (e){ const t = document.createElement("textarea"); t.value = text; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove(); }
+  const o = btn.textContent; btn.textContent = "Copied"; setTimeout(() => { btn.textContent = o; }, 1400);
+}
+
+document.addEventListener("click", async e => {
+  const t = e.target.closest("button, a"); if (!t || !S.data) return;
+  if (t.dataset.tab){ S.tab = t.dataset.tab; S.open.clear(); render(); return; }
+  if (t.dataset.copy !== undefined){ copy(t.dataset.copy, t); return; }
+  if (t.dataset.day){ S.day = S.day === t.dataset.day ? null : t.dataset.day; render(); const b = document.querySelector(`[data-day="${t.dataset.day}"]`); b && b.focus(); return; }
+  if (t.dataset.filter){ S.tab = "all"; S.filter = t.dataset.filter; S.q = ""; S.open.clear(); render(); $("#list").scrollIntoView(); return; }
+  if (t.dataset.find){ const id = +t.dataset.find; S.tab = "all"; S.filter = "all"; S.q = ""; S.open = new Set([id]); render(); document.querySelector(`article[data-id="${id}"]`).scrollIntoView({ block: "center" }); return; }
+  if (t.dataset.cancel){
+    if (S.busy) return; S.busy = true;
+    try { await mutate(d => { const r = d.requests.find(x => x.id === +t.dataset.cancel); if (r) r.status = "cancelled"; }, "cancel request"); S.busy = false; render(); toast("Request cancelled."); }
+    catch (err){ S.busy = false; toast("Not saved. " + err.message); }
+    return;
+  }
+  if (t.hasAttribute("data-close")){ t.closest("dialog").close(); return; }
+  const art = t.closest("article.letter"); if (!art) return;
+  const id = +art.dataset.id;
+  if (t.classList.contains("row")){ S.open.has(id) ? S.open.delete(id) : S.open.add(id); render(); const r = document.querySelector(`article[data-id="${id}"] .row`); r && r.focus(); return; }
+  if (t.dataset.act){ act(id, t.dataset.act); return; }
+  if (t.hasAttribute("data-reply")){ S.replyFor = id; $("#repForm").reset(); $("#repDlg").showModal(); }
+});
+$("#askBtn").addEventListener("click", () => { $("#reqForm").reset(); $("#reqDlg").showModal(); });
+$("#reqForm").addEventListener("submit", async e => {
+  e.preventDefault(); if (S.busy) return;
+  const f = new FormData(e.target), region = String(f.get("region")).trim();
+  if (!region) return;
+  $("#reqDlg").close(); S.busy = true; toast("Saving…");
+  try {
+    await mutate(d => { d.requests.push({ id: Date.now(), at: todayISO(), region: region.slice(0, 300), count: Math.max(1, Math.min(30, parseInt(f.get("count"), 10) || 10)), note: String(f.get("note") || "").trim().slice(0, 1000), status: "pending" }); }, "request: " + region.slice(0, 60));
+    S.busy = false; S.tab = "send"; render(); toast('Queued. Tell Claude "dashboard" to prepare them.');
+  } catch (err){ S.busy = false; toast("Not saved. " + err.message); }
+});
+$("#repForm").addEventListener("submit", async e => {
+  e.preventDefault(); const f = new FormData(e.target); $("#repDlg").close();
+  await act(S.replyFor, "replied", { kind: f.get("kind"), text: f.get("text") });
+});
+$("#logoutBtn").addEventListener("click", () => { store.del("letters-token"); S.data = null; showLogin(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && S.data && !S.busy) fetchData().then(r => { S.data = r.data; S.sha = r.sha; render(); }).catch(() => {}); });
+
+boot();
+</script>
+</body>
+</html>
