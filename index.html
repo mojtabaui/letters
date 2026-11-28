@@ -381,8 +381,10 @@ function card(c, mode){
   const open = S.open.has(c.id), t = todayISO();
   let meta = "", cls = "";
   if (mode === "send"){ const m = deadlineMeta(c); meta = esc(m.text); cls = m.urgent ? "urgent" : ""; }
+  else if (mode === "follow" && c.gmailSent === false) { meta = "Not found in Gmail"; cls = "urgent"; }
   else if (mode === "follow") meta = `Sent ${fmt(c.sentAt)} · ${plural(between(c.sentAt, t), "day")} ago`;
   else if (mode === "replies") meta = `${KIND[c.reply.kind]} · ${fmt(c.reply.date)}`;
+  else if (c.gmailSent === false && (c.status === "sent" || c.status === "followed")) { meta = "Not found in Gmail"; cls = "urgent"; }
   else meta = (c.status === "sent" || c.status === "followed") ? `<span class="stamp">${STATUS[c.status].toUpperCase()}${c.sentAt ? " " + fmt(c.sentAt).toUpperCase() : ""}</span>` : STATUS[c.status];
 
   let d = "";
@@ -393,6 +395,7 @@ function card(c, mode){
       d += `<div class="fields">${field("To", c.to)}${c.cc ? field("Cc", c.cc) : ""}${field("Subject", c.subject)}${field("Body", c.body, "body")}</div>`;
       a.push(`<a class="btn primary" target="_blank" rel="noopener" href="${esc(gmailCompose(c))}">Open in Gmail</a>`, `<button class="btn" type="button" data-act="sent">Mark as sent</button>`, `<button class="btn quiet" type="button" data-act="close">Won't send</button>`);
     } else if (c.status === "sent"){
+      if (c.gmailSent === false) d += `<div class="note"><b>Gmail has no record of this email</b>Search your Sent folder for this address. If it never went out, send the original instead of a follow-up.</div>`;
       const due = followUpDue(c);
       if (due <= t){
         d += `<p>Find your first email in Gmail, press Reply, paste this text and attach your CV again.</p><div class="fields">${field("Subject", followUpFor(c).subject)}${field("Body", followUpFor(c).body, "body")}</div>`;
